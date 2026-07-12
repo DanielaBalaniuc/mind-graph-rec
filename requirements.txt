@@ -1,0 +1,9 @@
+# Install torch first, matching your platform (CPU shown here):
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Then install the rest:
+torch_geometric
+sentence-transformers
+pandas
+numpy
+scikit-learn
+tqdm

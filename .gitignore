@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Data (large, download separately, see README)
+data/
+*.vec
+*.tsv
+
+# Model artifacts
+graph_cache.pt
+checkpoints/
+*.pt
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
