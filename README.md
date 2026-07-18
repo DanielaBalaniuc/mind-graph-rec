@@ -107,6 +107,15 @@ python evaluate.py --graph graph_cache.pt --checkpoint checkpoints/best.pt --dev
 
 ## Roadmap
 
+- [x] Inductive cold-start fallback (mean-pooled history embeddings) —
+      recovered dev-set coverage from ~10% to 82%, at parity with trained
+      embeddings. See write-up.
+- [x] Attention-based user aggregation (GATConv ablation, `--attention_on_user`):
+      swapping uniform mean aggregation for learned attention on the
+      article→user edge improved warm-user AUC from 0.538 to 0.597 (and
+      every other metric moved the same direction) — revising the earlier
+      conclusion that per-user data volume, not the aggregation mechanism,
+      was the main bottleneck. See write-up.
 - [ ] Multi-relational entity edges: MIND also ships
       `relation_embedding.vec` (e.g. "instance of", "part of" relations
       between entities). Adding `(entity, related_to, entity)` edges turns
@@ -115,7 +124,6 @@ python evaluate.py --graph graph_cache.pt --checkpoint checkpoints/best.pt --dev
 - [ ] Blend GNN candidate scores with a simple content-based baseline
       (cosine similarity over title embeddings) to compare a pure-graph
       approach against a pure-content approach head to head.
-- [ ] Inductive evaluation path for cold-start articles/users.
 
 ## License
 
