@@ -70,6 +70,7 @@ def main():
         hidden_dim=ckpt["args"]["hidden_dim"],
         out_dim=ckpt["args"]["out_dim"],
         edge_types=MESSAGE_PASSING_EDGE_TYPES,
+        attention_on_user=ckpt["args"].get("attention_on_user", False),
     ).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()

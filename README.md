@@ -1,5 +1,8 @@
 # MIND Graph Recommender
 
+**Try the live demo: [mind-graph-rec-app.streamlit.app](https://mind-graph-rec-app.streamlit.app/)**
+(code for the demo: [mind-graph-rec-app](https://github.com/DanielaBalaniuc/mind-graph-rec-app))
+
 A heterogeneous graph neural network recommender built on Microsoft's MIND
 news dataset. Users, articles, and knowledge-graph entities are modeled as
 nodes in a single graph, and a GraphSAGE model learns embeddings jointly
@@ -105,8 +108,70 @@ python evaluate.py --graph graph_cache.pt --checkpoint checkpoints/best.pt --dev
   for mini-batch neighbor sampling.
 - **Single relation type between entities isn't modeled yet** — see Roadmap.
 
+## Additional finding: embedding anisotropy, found via the demo app
+
+Building an interactive demo (see [mind-graph-rec-app](https://github.com/DanielaBalaniuc/mind-graph-rec-app))
+surfaced a real issue that offline metrics alone hadn't shown: raw cosine
+similarity between article embeddings came out uniformly high (0.99+)
+regardless of topic, meaning the model was recommending near-random
+articles with high confidence scores.
+
+Root cause: every hidden layer's output passes through `ReLU` (forcing it
+non-negative) before the final `Linear` projection (`out_proj`) is applied
+with no activation after it. Because that Linear layer's *input* is always
+non-negative, its outputs end up correlated across nearly every article —
+a known anisotropy effect where embeddings cluster in a narrow cone rather
+than spreading out to reflect real topical differences.
+
+Fix (no retraining needed): mean-center embeddings before computing cosine
+similarity — subtract the average embedding vector from every article's
+embedding first. Verified on synthetic data mimicking this exact pattern:
+similarity score standard deviation went from 0.0008 (no discrimination)
+to 0.19 (~240x more spread) after centering, and the effect was visible in
+the live demo too — recommendations went from topically random to
+meaningfully on-theme.
+
+Lesson: offline ranking metrics (AUC, MRR, nDCG) can look reasonable even
+when the underlying embedding geometry has a real, fixable problem —
+building something interactive that a person actually looks at surfaced
+this immediately, in a way aggregate metrics didn't.
+
+## Known limitation: recommendation quality varies by category
+
+Testing the deployed demo surfaced a second real issue, distinct from the
+anisotropy fix above: recommendations for underrepresented categories
+(entertainment, movies, books-related content) are noticeably weaker and
+less topically coherent than for well-represented ones (news, sports,
+weather, finance).
+
+This tracks directly with category imbalance in MINDsmall itself: `news`
+and `sports` each have 14,000-16,000 articles, while `entertainment` has
+only around 600 — roughly 25x less signal. With that little training data,
+the GNN doesn't get enough examples to carve out a strong, well-separated
+embedding region for those categories. After mean-centering removes the
+dominant "average article" direction (the anisotropy fix above), what's
+left for these under-trained embeddings is mostly noise, which shows up as
+recommendations that drift toward whatever categories *do* have strong
+signal, regardless of the topic actually selected.
+
+This is a real, unresolved limitation, not something patched by the
+anisotropy fix — the two are separate issues. It's also a realistic
+production lesson: recommenders systematically underserve long-tail
+content unless specifically corrected for (e.g. popularity debiasing,
+category-balanced sampling during training) — a natural next roadmap item
+if this project continues.
+
 ## Roadmap
 
+- [x] Inductive cold-start fallback (mean-pooled history embeddings) —
+      recovered dev-set coverage from ~10% to 82%, at parity with trained
+      embeddings. See write-up.
+- [x] Attention-based user aggregation (GATConv ablation, `--attention_on_user`):
+      swapping uniform mean aggregation for learned attention on the
+      article→user edge improved warm-user AUC from 0.538 to 0.597 (and
+      every other metric moved the same direction) — revising the earlier
+      conclusion that per-user data volume, not the aggregation mechanism,
+      was the main bottleneck. See write-up.
 - [ ] Multi-relational entity edges: MIND also ships
       `relation_embedding.vec` (e.g. "instance of", "part of" relations
       between entities). Adding `(entity, related_to, entity)` edges turns
@@ -115,7 +180,6 @@ python evaluate.py --graph graph_cache.pt --checkpoint checkpoints/best.pt --dev
 - [ ] Blend GNN candidate scores with a simple content-based baseline
       (cosine similarity over title embeddings) to compare a pure-graph
       approach against a pure-content approach head to head.
-- [ ] Inductive evaluation path for cold-start articles/users.
 
 ## License
 

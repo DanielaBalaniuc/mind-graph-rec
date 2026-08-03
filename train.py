@@ -70,6 +70,11 @@ def main():
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--hidden_dim", type=int, default=128)
     parser.add_argument("--out_dim", type=int, default=64)
+    parser.add_argument("--attention_on_user", action="store_true",
+                         help="Use GATConv (learned attention) instead of SAGEConv (uniform "
+                              "mean) for the article->user aggregation edge only. Ablation "
+                              "to test whether attention beats uniform averaging for user "
+                              "representation -- see model.py docstring.")
     parser.add_argument("--checkpoint_dir", default="checkpoints")
     parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
@@ -91,6 +96,7 @@ def main():
         hidden_dim=args.hidden_dim,
         out_dim=args.out_dim,
         edge_types=MESSAGE_PASSING_EDGE_TYPES,
+        attention_on_user=args.attention_on_user,
     ).to(device)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
